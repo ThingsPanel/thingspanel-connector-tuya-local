@@ -1,0 +1,14 @@
+ThingsPanel Tuya local connector P063, free owner-local metering.
+Copyright 2026 ThingsPanel contributors.
+
+ThingsPanel-owned P063 code is Apache-2.0 under the project owner's free basic connector grant. Only the implemented monitoring scope is included; vendor service/device rights and third-party licenses are separate.
+
+MQTT publication and common connector lifecycle follow the ThingsPanel HTTP Poll Connector P001 cb80cab0f874824e4af2f2d309614c023914072f (Apache-2.0). Test and integration groundwork reused and modified from ThingsPanel Tapo P055 0665ea701b1108574bbc0bbc8724d66a988d6189 and Pleos P038 owner-secret integration, originally built on the same first-party Connector Kit. P055 free implemented scope is Apache-2.0 under its project's explicit grant. P038 owner-secret integration and stock DB/network checks are Apache-2.0 under the published free P038 grant; public reference 282681f0865352bacfb31f4bb54fefcb7cd33ecf. No Tapo or Pleos vendor-specific protocol, credential, SDK or data included.
+
+Connector Kit baseline 4a38958f7aa3aef62ec247ff366ac3b190a16f05, ThingsPanel SDK v1.1.0 fa39f24ea7bdcbe781029ec515713e7804250134; affirmative Apache-2.0 grant in licenses/thingspanel-sdk/LICENSE_SCOPE.md and LICENSE.
+
+Tuya LAN wire library github.com/cB-Sigma/tuyalan v0.3.0, commit 98aa6ce4eba103f55175a6d2b4ebfb20fa46798d, Apache-2.0. Its NOTICE and provenance are retained.
+
+Other linked Go dependencies are Eclipse Paho MQTT v1.5.0, Gorilla WebSocket v1.5.3, golang.org/x/net v0.27.0 and golang.org/x/sync v0.7.0; applicable licenses, notices and patent documents are retained. The build copies the Go toolchain's LICENSE and PATENTS.
+
+No vendor logos, real credentials, proprietary SDK binaries, vendor cloud code or paid EVSE control implementation included.
