@@ -165,9 +165,11 @@ CANDIDATE_REF='ghcr.io/thingspanel/thingspanel-connector-tuya-local@sha256:ef32a
 CANDIDATE_CONFIG='sha256:0b002a6965d19cebe9cf84a993c9d060df3a52da9067ad8892b33336a0c51d76'
 CANDIDATE_APP='sha256:3f7bec78a8d99e2900adeedd5b0be4b51a8e10c552286806eb247ff6c06b3b17'
 step pull-exact-package docker pull --platform linux/amd64 "$CANDIDATE_REF"
-STAGE=exact-package-identity
+STAGE=exact-package-config-id
 IMAGE=$(docker image inspect "$CANDIDATE_REF" --format '{{.Id}}')
 [[ "$IMAGE" == "$CANDIDATE_CONFIG" ]]
+note "PASS exact-package-config-id"
+STAGE=exact-package-config-policy
 python3 - "$CANDIDATE_REF" "$IMAGE" <<'PYIMAGE' > "$BASE/private/image-policy.log" 2>&1
 import json,subprocess,sys
 x=json.loads(subprocess.check_output(['docker','image','inspect',sys.argv[1]]))[0]
@@ -175,16 +177,29 @@ assert x['Id']==sys.argv[2] and x['Os']=='linux' and x['Architecture']=='amd64'
 c=x['Config'];assert c['User']=='65534:65534' and c['Entrypoint']==['/app'] and not c.get('Labels') and not c.get('Volumes') and not c.get('OnBuild') and set(c.get('ExposedPorts',{}))=={'9001/tcp'}
 assert c.get('Env')==['PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin']
 PYIMAGE
+note "PASS exact-package-config-policy"
 # Copy only executable bytes from a stopped container and remove it before installation.
+STAGE=exact-package-create-stopped
 PACKAGE_CT=$(docker create --platform linux/amd64 "$CANDIDATE_REF")
 [[ "$PACKAGE_CT" =~ ^[0-9a-f]{64}$ ]]
+note "PASS exact-package-create-stopped"
+STAGE=exact-package-copy-app
 docker cp "$PACKAGE_CT:/app" "$BASE/private/packaged-app" > "$BASE/private/package-app.log" 2>&1
+note "PASS exact-package-copy-app"
+STAGE=exact-package-remove-stopped
 docker rm "$PACKAGE_CT" >/dev/null
 PACKAGE_CT=""
+note "PASS exact-package-remove-stopped"
+STAGE=exact-package-app-digest
 [[ "sha256:$(sha256sum "$BASE/private/packaged-app" | cut -d' ' -f1)" == "$CANDIDATE_APP" ]]
+note "PASS exact-package-app-digest"
 # Local-only alias for the isolated Agent; both addresses point to the same image config.
+STAGE=exact-package-local-tag
 docker tag "$CANDIDATE_REF" "$TP819_PROJECT-p063:local"
+note "PASS exact-package-local-tag"
+STAGE=exact-package-local-tag-config-id
 [[ "$(docker image inspect "$TP819_PROJECT-p063:local" --format '{{.Id}}')" == "$CANDIDATE_CONFIG" ]]
+note "PASS exact-package-local-tag-config-id"
 note "PASS immutable package AMD64 child ef32a74ed5e48b88573d22ebc1c201ccdfdb4c80728cbf368cb2d1abd0f3a552 config $CANDIDATE_CONFIG app $CANDIDATE_APP"
 # Signed operator catalog with a unique key for this disposable runner only.
 step lab-signing-key openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$BASE/private/trust/lab-only-key.pem"
