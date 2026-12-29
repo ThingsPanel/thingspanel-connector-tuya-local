@@ -3,6 +3,7 @@
 from lab_api import *
 from connect_fixture import namespace_matches
 from install_db_gate import read as read_install_db, GateError
+from package_identity import store, inspect as inspect_package, check_runtime, APP, REF
 import hashlib, math, re, subprocess, sys
 PROJECT=os.environ['TP819_PROJECT']
 PRIVATE=ROOT.parent/'private'
@@ -112,9 +113,11 @@ if sys.argv[1]=='install':
  # Exact active container from official Agent private ledger, not a simulator.
  ledger=json.loads(run('docker','exec','tp-agent-'+PROJECT,'cat','/run/agent/state/state.json.activation'));cid=ledger['instances']['tuya-local']['container_id'];assert re.fullmatch(r'[0-9a-f]{64}',cid)
  x=json.loads(run('docker','inspect','--format','{{json .}}',cid));assert x['State']['Running'] and x['Config']['User']=='65534:65534'
- expected_image=run('docker','image','inspect',PROJECT+'-p063:local','--format','{{.Id}}').strip();assert x['Image']==expected_image
- assert expected_image=='sha256:0b002a6965d19cebe9cf84a993c9d060df3a52da9067ad8892b33336a0c51d76'
- assert 'sha256:'+run('docker','exec',cid,'sha256sum','/app').split()[0]=='sha256:3f7bec78a8d99e2900adeedd5b0be4b51a8e10c552286806eb247ff6c06b3b17'
+ variant, expected_image=store()
+ inspect_package(REF,variant,expected_image)
+ inspect_package(PROJECT+'-p063:local',variant,expected_image)
+ check_runtime(x,variant,expected_image)
+ assert 'sha256:'+run('docker','exec',cid,'sha256sum','/app').split()[0]==APP
  gate('exact packaged image app verified in actual Agent runtime')
 
  assert x['HostConfig']['ReadonlyRootfs'] and 'ALL' in x['HostConfig']['CapDrop'] and not x['Mounts'] and x['HostConfig']['LogConfig']['Type']=='none'
