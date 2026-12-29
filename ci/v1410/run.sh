@@ -41,7 +41,7 @@ PYDIAG
     grep -E '^(PASS NET (backend|broker-owner) (identity|connected)|PASS NET mosquitto shared-namespace|FAIL NET (fixture|backend|broker-owner|mosquitto) (project|network-inspect|network-policy|network-membership|compose-lookup|compose-id|container-inspect|container-identity|shared-namespace|connect|post-inspect|post-membership) (invalid|transport|not-found|already-attached|permission|route-address|connectivity|other))$' "$BASE/private/fixture-bridge-endpoints.log" >> "$E" || true
   fi
   for log in "$BASE/private/actual-owner-install.log" "$BASE/private/actual-owner-discovery-bind.log" "$BASE/private/actual-current-history-online-unbind.log"; do
-    if [[ -f "$log" ]]; then grep -E '^PASS GATE (signed catalog secret field contract and opt-out installation refused|missing secret pending config and zero upstream|actual enabled install and secret keys only in API|actual rootless runtime with secret injection and no pre-access upstream|actual runtime only on internal bridge and exact local DNS endpoints|actual broker shared namespace preserved after stock scope refresh|scoped installation database row contains names not secret values|actual tenant voucher form excludes vendor credentials|wrong ref opt-out and foreign tenant no discovery or upstream|foreign forged binding rejected or no telemetry and zero upstream|legitimate owner identity cache from actual authenticated LAN fixture|copied reference cannot trigger upstream or expose vendor secrets|actual owner bound identity and foreign detail denied|four fresh actual current measurements|four actual history measurements|owner online actual status|foreign tenant no current data|independent authenticated fixture query count|owner unbound access revoked and no later upstream|actual backend Agent logs contain no fixture secrets|exact raw packaged image healthy and zero upstream without fixture trust|exact packaged app digest in actual runtime)$' "$log" >> "$E" || true; fi
+    if [[ -f "$log" ]]; then grep -E '^PASS GATE (signed catalog secret field contract and opt-out installation refused|missing secret pending config and zero upstream|actual enabled install and secret keys only in API|actual rootless runtime with secret injection and no pre-access upstream|actual runtime only on internal bridge and exact local DNS endpoints|exact packaged image app verified in actual Agent runtime|actual broker shared namespace preserved after stock scope refresh|scoped installation database row contains names not secret values|actual tenant voucher form excludes vendor credentials|wrong ref opt-out and foreign tenant no discovery or upstream|foreign forged binding rejected or no telemetry and zero upstream|legitimate owner identity cache from actual authenticated LAN fixture|copied reference cannot trigger upstream or expose vendor secrets|actual owner bound identity and foreign detail denied|four fresh actual current measurements|four actual history measurements|owner online actual status|foreign tenant no current data|independent authenticated fixture query count|owner unbound access revoked and no later upstream|actual backend Agent logs contain no fixture secrets|exact raw packaged image healthy and zero upstream without fixture trust|exact packaged app digest in actual runtime)$' "$log" >> "$E" || true; fi
   done
   # Stop any Agent-prepared container matching the test-only image and this unique network before removing fixture DNS.
   python3 - <<'PYCLEAN' >/dev/null 2>&1
@@ -58,6 +58,7 @@ try:
    subprocess.run(['docker','rm','-f',cid],check=True,stdout=subprocess.DEVNULL)
 except Exception:pass
 PYCLEAN
+  if [[ "${PACKAGE_CT:-}" =~ ^[0-9a-f]{64}$ ]]; then docker rm "$PACKAGE_CT" >/dev/null 2>&1 || true; fi
   # Runner is ephemeral; stopping only this uniquely named disposable stack.
   docker rm -f "$TP819_PROJECT-simulator" > /dev/null 2>&1 || true
   docker rm -f "tp-agent-$TP819_PROJECT" > /dev/null 2>&1 || true
@@ -78,7 +79,7 @@ PYCLEAN
   exit "$rc"
 }
 trap finish EXIT
-note "P063 real platform acceptance: Linux x86_64 GitHub-hosted Docker Engine, no registry/market publication, synthetic fixtures only"
+note "P063 exact packaged platform acceptance: Linux x86_64 GitHub-hosted Docker Engine, no registry/market publication, synthetic fixtures only"
 note "source $(git rev-parse HEAD)"
 note "installer v1.4.10 commit a2c8b50b8caea78b704056494ee2a0445151c03b (frontend 1.4.10; backend/encore/broker 1.4.9)"
 # codeload gzip bytes can differ across regions; verify the actual immutable Git
@@ -158,18 +159,33 @@ STAGE=official-agent-checksum
 printf '%s  %s\n' 'baf9c6f92c012e97fe4797d029ffd16b3484ccbbcb097ff580699ccd08473656' "$BASE/private/tp-agent-linux-amd64" | sha256sum -c --status
 chmod 700 "$BASE/private/tp-agent-linux-amd64"
 note 'PASS official unmodified linux/amd64 Agent SHA256 baf9c6f92c012e97fe4797d029ffd16b3484ccbbcb097ff580699ccd08473656 (release plugin-connectors-v1.0.2; architecture-specific binary, no embedded VCS revision)'
-# Build only a local image. No login, push, registry publication, or marketplace calls.
-step build-local-image docker build --platform linux/amd64 -t "$TP819_PROJECT-p063:local" "$REPO"
-STAGE=image-policy
-IMAGE=$(docker image inspect "$TP819_PROJECT-p063:local" --format '{{.Id}}')
-[[ "$IMAGE" =~ ^sha256:[0-9a-f]{64}$ ]]
-python3 - "$IMAGE" <<'PY' > "$BASE/private/image-policy.log" 2>&1
+# Verify and pull exactly the previously reviewed published candidate child.
+# Do not build or modify the application image. No login/registry push/tag mutation.
+CANDIDATE_REF='ghcr.io/thingspanel/thingspanel-connector-tuya-local@sha256:ef32a74ed5e48b88573d22ebc1c201ccdfdb4c80728cbf368cb2d1abd0f3a552'
+CANDIDATE_CONFIG='sha256:0b002a6965d19cebe9cf84a993c9d060df3a52da9067ad8892b33336a0c51d76'
+CANDIDATE_APP='sha256:3f7bec78a8d99e2900adeedd5b0be4b51a8e10c552286806eb247ff6c06b3b17'
+step pull-exact-package docker pull --platform linux/amd64 "$CANDIDATE_REF"
+STAGE=exact-package-identity
+IMAGE=$(docker image inspect "$CANDIDATE_REF" --format '{{.Id}}')
+[[ "$IMAGE" == "$CANDIDATE_CONFIG" ]]
+python3 - "$CANDIDATE_REF" "$IMAGE" <<'PYIMAGE' > "$BASE/private/image-policy.log" 2>&1
 import json,subprocess,sys
-x=json.loads(subprocess.check_output(['docker','image','inspect',sys.argv[1]]))[0]; assert x['Os']=='linux' and x['Architecture']=='amd64'
-c=x['Config']; assert not c.get('Labels') and not c.get('Volumes') and not c.get('OnBuild') and c['User']=='65534:65534'
-assert not any(v.startswith('TUYA_OWNER_') for v in c.get('Env',[]))
-PY
-note "PASS local image $IMAGE linux/amd64; no labels/volumes/onbuild"
+x=json.loads(subprocess.check_output(['docker','image','inspect',sys.argv[1]]))[0]
+assert x['Id']==sys.argv[2] and x['Os']=='linux' and x['Architecture']=='amd64'
+c=x['Config'];assert c['User']=='65534:65534' and c['Entrypoint']==['/app'] and not c.get('Labels') and not c.get('Volumes') and not c.get('OnBuild') and set(c.get('ExposedPorts',{}))=={'9001/tcp'}
+assert c.get('Env')==['PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin']
+PYIMAGE
+# Copy only executable bytes from a stopped container and remove it before installation.
+PACKAGE_CT=$(docker create --platform linux/amd64 "$CANDIDATE_REF")
+[[ "$PACKAGE_CT" =~ ^[0-9a-f]{64}$ ]]
+docker cp "$PACKAGE_CT:/app" "$BASE/private/packaged-app" > "$BASE/private/package-app.log" 2>&1
+docker rm "$PACKAGE_CT" >/dev/null
+PACKAGE_CT=""
+[[ "sha256:$(sha256sum "$BASE/private/packaged-app" | cut -d' ' -f1)" == "$CANDIDATE_APP" ]]
+# Local-only alias for the isolated Agent; both addresses point to the same image config.
+docker tag "$CANDIDATE_REF" "$TP819_PROJECT-p063:local"
+[[ "$(docker image inspect "$TP819_PROJECT-p063:local" --format '{{.Id}}')" == "$CANDIDATE_CONFIG" ]]
+note "PASS immutable package AMD64 child ef32a74ed5e48b88573d22ebc1c201ccdfdb4c80728cbf368cb2d1abd0f3a552 config $CANDIDATE_CONFIG app $CANDIDATE_APP"
 # Signed operator catalog with a unique key for this disposable runner only.
 step lab-signing-key openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$BASE/private/trust/lab-only-key.pem"
 step lab-public-root openssl pkey -in "$BASE/private/trust/lab-only-key.pem" -pubout -out "$BASE/private/trust/lab-only-root.pem"
@@ -237,4 +253,4 @@ step actual-owner-install python3 "$CI/test_owner_stock.py" install
 step actual-owner-discovery-bind python3 "$CI/test_owner_stock.py" bind
 step refresh-broker-scope python3 tools/scope_sync.py once --stack-dir "$PWD"
 step actual-current-history-online-unbind python3 "$CI/test_owner_stock.py" readback
-note 'PASS all fixed stock synthetic gates; no real Tuya hardware or market release'
+note 'PASS all fixed exact packaged stock synthetic gates; no real Tuya hardware or market release'

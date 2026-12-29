@@ -1,10 +1,11 @@
-name: P063 isolated ThingsPanel v1.4.10 acceptance
+name: P063 exact packaged ThingsPanel v1.4.10 acceptance
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   acceptance:
+    if: github.repository == 'ThingsPanel/thingspanel-connector-tuya-local' && github.ref == 'refs/heads/tp819/p063-packaged-stock' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
@@ -13,7 +14,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Actual isolated platform acceptance (no publication)
+      - name: Exact immutable AMD64 package isolated acceptance (no publication)
         run: |
           set -euo pipefail
           [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
@@ -32,7 +33,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: P063-v1410-${{ github.run_id }}-${{ github.run_attempt }}
+          name: P063-packaged-v1410-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/${{ env.TP819_PROJECT }}/evidence/acceptance.txt
           if-no-files-found: warn
           retention-days: 14
